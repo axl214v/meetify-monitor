@@ -16,6 +16,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - A failed check is retried (3 attempts, 3s apart, idle connections dropped before each retry) before it is recorded as down; single connection resets and timeouts no longer open one-poll incidents.
 
 ### Added
+- Telegram alerts (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`): one message when an incident opens (HTTP code with a short explanation of Cloudflare/proxy codes, or the connection error) and one when it closes (how long it was down), plus "Monitor started" on start. Failures inside a maintenance window send nothing. Sending is queued and retried (4 attempts over about 2.5 minutes), never blocks polling, and the token is kept out of logs. Off when either variable is empty.
 - Scheduled maintenance windows: failed checks inside a window are recorded as `maintenance` (no incident, excluded from uptime), the page shows a maintenance banner, upcoming windows and blue days in the history. `GET /api/maintenances`, `status: "maintenance"` in `/api/status`.
 - Optional private admin build (`-tags admin`, `ADMIN_TOKEN`) for managing windows; the public build ships a no-op `registerAdmin`.
 - Status page UI: Meetify logo/favicon (embedded `/static`), Open Graph tags, dark/light theme toggle (choice saved in the browser), mobile layout.

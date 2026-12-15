@@ -50,8 +50,17 @@ func migrate(db *sql.DB) error {
 	return err
 }
 
-func recordCheck(db *sql.DB, status string, responseMs, httpCode int) error {
-	now := time.Now().UTC().Format(time.RFC3339)
+// Transition tells the poller whether this check opened or closed an incident.
+type Transition struct {
+	Opened  bool
+	Closed  bool
+	DownFor time.Duration // set when Closed
+}
+
+func recordCheck(db *sql.DB, status string, responseMs, httpCode int) (Transition, error) {
+	var tr Transition
+	nowT := time.Now().UTC()
+	now := nowT.Format(time.RFC3339)
 
 	// A failure inside a maintenance window is expected, not an outage.
 	if status == "down" && activeMaintenance(db) != nil {
@@ -62,11 +71,11 @@ func recordCheck(db *sql.DB, status string, responseMs, httpCode int) error {
 		`INSERT INTO checks (checked_at, status, response_ms, http_code) VALUES (?, ?, ?, ?)`,
 		now, status, responseMs, httpCode,
 	); err != nil {
-		return err
+		return tr, err
 	}
 
 	if status == "maintenance" {
-		return nil
+		return tr, nil
 	}
 
 	if status == "down" {
@@ -74,12 +83,22 @@ func recordCheck(db *sql.DB, status string, responseMs, httpCode int) error {
 		db.QueryRow(`SELECT COUNT(*) FROM incidents WHERE resolved_at IS NULL`).Scan(&open)
 		if open == 0 {
 			_, err := db.Exec(`INSERT INTO incidents (started_at) VALUES (?)`, now)
-			return err
+			tr.Opened = err == nil
+			return tr, err
 		}
-		return nil
+		return tr, nil
 	}
 
 	// up — close any open incident
+	var startedAt string
+	if err := db.QueryRow(
+		`SELECT started_at FROM incidents WHERE resolved_at IS NULL ORDER BY started_at LIMIT 1`,
+	).Scan(&startedAt); err != nil {
+		if err == sql.ErrNoRows {
+			return tr, nil
+		}
+		return tr, err
+	}
 	_, err := db.Exec(`
 		UPDATE incidents
 		SET resolved_at = ?,
@@ -87,7 +106,13 @@ func recordCheck(db *sql.DB, status string, responseMs, httpCode int) error {
 		WHERE resolved_at IS NULL`,
 		now, now,
 	)
-	return err
+	if err == nil {
+		tr.Closed = true
+		if t, perr := time.Parse(time.RFC3339, startedAt); perr == nil {
+			tr.DownFor = nowT.Sub(t)
+		}
+	}
+	return tr, err
 }
 
 // ── query types ──────────────────────────────────────────────────────────────

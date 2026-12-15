@@ -14,7 +14,7 @@ const (
 	retryDelay    = 3 * time.Second
 )
 
-func runPoller(db *sql.DB, cfg Config) {
+func runPoller(db *sql.DB, cfg Config, notifier *Notifier) {
 	// Keep-alive stays on so the response time is the request itself, not TCP+TLS every poll.
 	client := &http.Client{Timeout: 10 * time.Second}
 
@@ -58,8 +58,19 @@ func runPoller(db *sql.DB, cfg Config) {
 			log.Printf("poll %-4s  %d  %dms", status, code, elapsed)
 		}
 
-		if err := recordCheck(db, status, elapsed, code); err != nil {
-			log.Printf("recordCheck: %v", err)
+		tr, recErr := recordCheck(db, status, elapsed, code)
+		if recErr != nil {
+			log.Printf("recordCheck: %v", recErr)
+		}
+		switch {
+		case tr.Opened:
+			errText := ""
+			if err != nil {
+				errText = err.Error()
+			}
+			notifier.Send(downMessage(cfg, code, errText))
+		case tr.Closed:
+			notifier.Send(upMessage(cfg, tr.DownFor))
 		}
 	}
 

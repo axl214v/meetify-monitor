@@ -39,7 +39,12 @@ func main() {
 		log.Fatal("migrate: ", err)
 	}
 
-	go runPoller(db, cfg)
+	notifier := newNotifier(cfg)
+	if notifier.enabled() {
+		log.Printf("telegram alerts on")
+		notifier.Send(startMessage(cfg))
+	}
+	go runPoller(db, cfg, notifier)
 
 	mux := http.NewServeMux()
 	mux.Handle("/static/", cacheStatic(http.FileServerFS(assetFS)))
