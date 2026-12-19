@@ -10,6 +10,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ### Changed
 - Default `POLL_INTERVAL` is 60s (was 30s).
+- Status page restyled on Meetify's design system: its tokens (`static/tokens.css`, copied from Meetify), self-hosted Geist and JetBrains Mono, in-app top bar, panels, status badges; dark and light themes as in Meetify.
 
 ### Fixed
 - Status page: a failed render (usually the client closing the connection) is logged instead of calling `http.Error` after the headers were sent, which produced `superfluous response.WriteHeader` noise.

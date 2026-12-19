@@ -6,7 +6,7 @@
 <noscript><meta http-equiv="refresh" content="60"></noscript>
 <title>{{ .SiteName }} Status</title>
 <meta name="description" content="Live uptime, response times and incident history for {{ .SiteName }}.">
-<meta name="theme-color" content="#020c1a">
+<meta name="theme-color" content="#06080d">
 <link rel="icon" type="image/png" href="/static/logo-mark.png">
 <link rel="apple-touch-icon" href="/static/logo-mark.png">
 <meta property="og:type" content="website">
@@ -14,326 +14,321 @@
 <meta property="og:description" content="{{ if .Maint }}Scheduled maintenance{{ else if .IsUp }}All systems operational{{ else }}Service disruption{{ end }} · live uptime and incident history.">
 <meta property="og:image" content="/static/logo-mark.png">
 <script>
-  try {
-    var t = localStorage.getItem('theme');
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-  } catch (e) {}
+  // Same rule as Meetify: a saved choice wins, otherwise follow the OS. Dark is the default.
+  (function () {
+    var d = document.documentElement, t;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    d.setAttribute('data-theme', t);
+  })();
 </script>
+<link rel="preload" href="/static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Design tokens copied from Meetify (src/app/styles/tokens.css); rules in Meetify's DESIGN.md -->
+<link rel="stylesheet" href="/static/tokens.css">
 <style>
-  :root {
-    --bg:      #020c1a;
-    --surface: #081828;
-    --surface-2: #0d2040;
-    --border:  rgba(37,99,235,0.15);
-    --text:    #e8f0fe;
-    --text-2:  #7a96be;
-    --accent:  #2563eb;
-    --accent-2:#0ea5e9;
-    --green:   #22c55e;
-    --yellow:  #eab308;
-    --red:     #ef4444;
-    --blue:    #3b82f6;
-    --gray:    #1c2c45;
-  }
-  :root[data-theme="light"] {
-    --bg:    #f1f5fb;
-    --surface: #ffffff;
-    --surface-2: #e6edf9;
-    --border:  rgba(37,99,235,0.18);
-    --text:    #0b1b36;
-    --text-2:  #566a8c;
-    --accent-2:#0369a1;
-    --green:   #16a34a;
-    --yellow:  #ca8a04;
-    --red:     #dc2626;
-    --blue:    #2563eb;
-    --gray:    #d5deee;
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) {
-      --bg:      #f1f5fb;
-      --surface: #ffffff;
-      --surface-2: #e6edf9;
-      --border:  rgba(37,99,235,0.18);
-      --text:    #0b1b36;
-      --text-2:  #566a8c;
-      --accent-2:#0369a1;
-      --green:   #16a34a;
-      --yellow:  #ca8a04;
-      --red:     #dc2626;
-      --blue:    #2563eb;
-      --gray:    #d5deee;
-    }
-  }
-  :root { color-scheme: dark; }
-  :root[data-theme="light"] { color-scheme: light; }
-  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { color-scheme: light; } }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  @font-face { font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/static/fonts/geist-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/static/fonts/geist-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('/static/fonts/jetbrains-mono-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+  /* Base (subset of Meetify components.css) */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { color-scheme: dark light; -webkit-text-size-adjust: 100%; }
+  html, body { overflow-x: clip; }
   body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, 'Segoe UI', Outfit, system-ui, sans-serif;
-    min-height: 100vh;
-    padding: 48px 16px;
+    font-family: var(--font); font-size: var(--text-base); line-height: var(--leading-base);
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11";
   }
-  a { color: var(--accent-2); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 720px; margin: 0 auto; }
+  h1, h2, h3 { font-weight: 600; line-height: var(--leading-tight); letter-spacing: -0.02em; }
+  h1 { font-size: var(--text-xl); }
+  h2 { font-size: var(--text-base); letter-spacing: -0.01em; }
+  a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: color var(--dur) var(--ease); }
+  a:hover { color: var(--text); text-decoration-thickness: 2px; }
+  a:focus-visible, button:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-control); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  img, svg { display: block; max-width: 100%; }
+  .mono { font-family: var(--font-mono); font-size: 0.92em; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-2); }
 
-  .header { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 32px; }
-  .header img { width: 36px; height: 36px; border-radius: 8px; }
-  .header h1 { font-size: 22px; font-weight: 600; color: var(--text-2); letter-spacing: 0.3px; }
+  .container { width: 100%; max-width: 860px; margin-inline: auto; padding-inline: var(--space-4); }
+  @media (min-width: 768px) { .container { padding-inline: var(--space-5); } }
 
-  .status-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 28px;
-    text-align: center;
-    margin-bottom: 24px;
-  }
-  .status-dot {
-    display: inline-block;
-    width: 10px; height: 10px;
-    border-radius: 50%;
-    margin-right: 8px;
-  }
-  .status-up   .status-dot { background: var(--green); box-shadow: 0 0 12px var(--green); }
-  .status-down .status-dot { background: var(--red);   box-shadow: 0 0 12px var(--red); }
-  .status-maint .status-dot { background: var(--blue); box-shadow: 0 0 12px var(--blue); }
-  .status-text { font-size: 20px; font-weight: 600; }
-  .status-up   .status-text { color: var(--green); }
-  .status-down .status-text { color: var(--red); }
-  .status-maint .status-text { color: var(--blue); }
-  .status-meta { margin-top: 8px; font-size: 13px; color: var(--text-2); }
-  .status-facts {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px;
-    margin-top: 16px; padding-top: 16px;
-    border-top: 1px solid var(--border);
-    font-size: 12px; color: var(--text-2);
-  }
-  .status-facts b { display: block; font-size: 15px; font-weight: 600; color: var(--text); margin-top: 2px; }
+  /* Top bar (in-app pattern) */
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .topbar-inner { display: flex; align-items: center; gap: var(--space-3); height: 60px; }
+  /* Wordmark as in Meetify's top bar; phones get the square mark through <picture> */
+  .brand, .brand picture { display: flex; flex: none; }
+  .brand img { flex: none; max-width: none; height: 26px; width: auto; }
+  @media (max-width: 480px) { .brand picture img { height: 34px; } }
+  .brand-sub { padding-left: var(--space-3); border-left: 1px solid var(--border-strong); color: var(--text-2); font-weight: 500; font-size: var(--text-sm); line-height: 20px; }
+  .topbar-spacer { flex: 1; }
 
-  .uptime-row, .resp-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 24px;
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    height: var(--control-h-sm); padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-control);
+    background: var(--surface-2); color: var(--text);
+    font-size: var(--text-sm); font-weight: 500; text-decoration: none; white-space: nowrap;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
   }
-  .resp-row { grid-template-columns: repeat(2, 1fr); margin-bottom: 12px; }
-  .uptime-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px;
-    text-align: center;
-  }
-  .uptime-box .pct { font-size: 22px; font-weight: 700; color: var(--accent-2); }
-  .uptime-box .label { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+  .btn:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
+  .btn:active { transform: scale(0.98); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+  .btn-ghost:hover { background: var(--surface-2); }
+  .btn-icon { width: var(--control-h-sm); padding: 0; }
+  .btn-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-moon { display: none; }
+  [data-theme="light"] .icon-sun { display: none; }
+  [data-theme="light"] .icon-moon { display: block; }
+  @media (pointer: coarse) { .btn { min-height: 44px; } .btn-icon { min-width: 44px; } }
 
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 24px;
+  /* Panels and badges */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5) 0; }
+  .panel-body { padding: var(--space-4) var(--space-5) var(--space-5); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 var(--space-2);
+    border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2);
+    font-size: var(--text-xs); font-weight: 500; white-space: nowrap;
   }
-  .card h2, .incidents h2 { font-size: 13px; color: var(--text-2); margin-bottom: 12px; font-weight: 500; }
-  .spark { width: 100%; height: 60px; display: block; }
-  .spark .line { fill: none; stroke: var(--accent-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-  .spark .area { fill: var(--accent-2); opacity: 0.12; }
-  .spark .down { stroke: var(--red); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  .spark-note { font-size: 11px; color: var(--text-2); margin-top: 6px; display: flex; justify-content: space-between; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge-success { background: var(--success-subtle); color: var(--success); }
+  .badge-danger  { background: var(--danger-subtle);  color: var(--danger); }
+  .badge-accent  { background: var(--accent-subtle);  color: var(--accent-text); }
+
+  /* Page */
+  .page { padding-block: var(--space-7) var(--space-8); display: flex; flex-direction: column; gap: var(--space-5); }
+  .page-head { display: flex; flex-direction: column; gap: var(--space-2); }
+  .page-head p { color: var(--text-2); font-size: var(--text-sm); }
+
+  /* Current status: the one place with glow */
+  .glow { position: relative; isolation: isolate; }
+  .glow::before {
+    content: ""; position: absolute; z-index: -1; inset: -18% -10%;
+    background:
+      radial-gradient(52% 55% at 30% 45%, var(--glow-soft) 0%, transparent 72%),
+      radial-gradient(44% 48% at 76% 60%, var(--glow-cyan) 0%, transparent 72%);
+    filter: blur(56px); pointer-events: none; opacity: 0.8;
+  }
+  .status-down.glow::before, .status-maint.glow::before { display: none; }
+  .now { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
+  .now-main { display: flex; align-items: center; gap: var(--space-4); }
+  .now-icon {
+    flex: none; width: 44px; height: 44px; border-radius: var(--radius-inner);
+    display: grid; place-items: center;
+  }
+  .now-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .status-up .now-icon    { background: var(--success-subtle); color: var(--success); }
+  .status-down .now-icon  { background: var(--danger-subtle);  color: var(--danger); }
+  .status-maint .now-icon { background: var(--accent-subtle);  color: var(--accent-text); }
+  .now-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+  .now-text h2 { font-size: var(--text-lg); }
+  .now-text p { color: var(--text-2); font-size: var(--text-sm); }
+  .status-down { border-color: var(--danger); }
+  .status-maint { border-color: var(--accent); }
+
+  /* Key numbers: one row, separated by lines, not separate cards */
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); border-top: 1px solid var(--border); }
+  .fact { padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
+  .fact + .fact { border-left: 1px solid var(--border); }
+  .fact dt { font-size: var(--text-xs); color: var(--text-2); }
+  .fact dd { font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  .fact dd small { font-size: var(--text-sm); font-weight: 500; color: var(--text-2); margin-left: 2px; }
+
+  /* Charts */
+  .spark { width: 100%; height: 72px; display: block; }
+  .spark .line { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .spark .area { fill: var(--accent); opacity: 0.12; }
+  .spark .down { stroke: var(--danger); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .axis { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-xs); color: var(--text-3); }
 
   .timeline { display: flex; gap: 2px; height: 36px; }
-  .timeline .day { flex: 1; border-radius: 2px; background: var(--gray); }
-  .timeline .day:hover { outline: 1px solid var(--text-2); }
-  .timeline .day.up      { background: var(--green); }
-  .timeline .day.partial { background: var(--yellow); }
-  .timeline .day.down    { background: var(--red); }
-  .timeline .day.maint   { background: var(--blue); }
-  .timeline-labels {
-    display: flex; justify-content: space-between;
-    font-size: 11px; color: var(--text-2); margin-top: 6px;
-  }
-  .legend { display: flex; gap: 14px; justify-content: center; font-size: 11px; color: var(--text-2); margin-top: 10px; }
-  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  .timeline .day { flex: 1; min-width: 0; border-radius: 2px; background: var(--surface-3); transition: opacity var(--dur) var(--ease); }
+  .timeline:hover .day { opacity: 0.55; }
+  .timeline .day:hover { opacity: 1; }
+  .timeline .day.up      { background: var(--success); }
+  .timeline .day.partial { background: var(--warning); }
+  .timeline .day.down    { background: var(--danger); }
+  .timeline .day.maint   { background: var(--accent); }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); font-size: var(--text-xs); color: var(--text-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; }
 
-  .incident-list { display: flex; flex-direction: column; gap: 8px; }
-  .incident {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 16px;
-    display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    font-size: 13px;
+  /* Lists */
+  .rows { list-style: none; }
+  .row {
+    display: flex; justify-content: space-between; align-items: center; gap: var(--space-4);
+    padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); font-size: var(--text-sm);
+    transition: background var(--dur) var(--ease);
   }
-  .incident .when small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
-  .incident .right { text-align: right; white-space: nowrap; }
-  .incident .dur { color: var(--text-2); font-family: monospace; }
-  .incident .dur.ongoing { color: var(--red); font-weight: 600; }
-  .incident .code { display: block; font-size: 11px; color: var(--text-2); margin-top: 2px; }
-  .maint-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
-  .maint-list h2 { font-size: 13px; color: var(--text-2); font-weight: 500; }
-  .maint {
-    background: var(--surface);
-    border: 1px solid var(--blue);
-    border-radius: 10px;
-    padding: 12px 16px;
-    display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    font-size: 13px;
-  }
-  .maint small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
-  .maint .tag { color: var(--blue); font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .empty { text-align: center; color: var(--text-2); font-size: 13px; padding: 24px 0; }
+  .row:hover { background: var(--surface-2); }
+  .row:last-child { border-bottom-left-radius: calc(var(--radius-panel) - 1px); border-bottom-right-radius: calc(var(--radius-panel) - 1px); }
+  .row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .row-main small { color: var(--text-2); font-size: var(--text-xs); }
+  .row-side { display: flex; align-items: center; gap: var(--space-3); white-space: nowrap; color: var(--text-2); }
+  .rows-wrap { margin-top: var(--space-4); }
+  .empty-line { padding: var(--space-4) var(--space-5) var(--space-5); color: var(--text-2); font-size: var(--text-sm); }
 
-  footer { text-align: center; margin-top: 32px; font-size: 11px; color: var(--text-2); }
+  footer { border-top: 1px solid var(--border); }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-block: var(--space-5); font-size: var(--text-xs); color: var(--text-3); }
 
-  .theme-toggle {
-    position: fixed; top: 16px; right: 16px; z-index: 10;
-    width: 38px; height: 38px;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--surface); color: var(--text-2);
-    border: 1px solid var(--border); border-radius: 10px;
-    cursor: pointer; transition: color .15s, border-color .15s;
-  }
-  .theme-toggle:hover { color: var(--text); border-color: var(--accent); }
-  .theme-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-  .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .theme-toggle .i-sun { display: none; }
-  :root[data-theme="dark"] .theme-toggle .i-sun { display: block; }
-  :root[data-theme="dark"] .theme-toggle .i-moon { display: none; }
-
-  @media (max-width: 520px) {
-    body { padding: 28px 12px; }
-    .status-card { padding: 22px 16px; }
-    .uptime-box { padding: 12px 6px; }
-    .uptime-box .pct { font-size: 18px; }
-    .incident, .maint { flex-direction: column; align-items: flex-start; }
-    .incident .right { text-align: left; }
+  @media (max-width: 560px) {
+    .page { padding-block: var(--space-6) var(--space-7); }
+    .now, .panel-body { padding: var(--space-4); }
+    .panel-head { padding: var(--space-4) var(--space-4) 0; }
+    .row, .empty-line { padding-inline: var(--space-4); }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .fact { padding: var(--space-3) var(--space-4); }
+    .fact + .fact { border-left: 0; }
+    .fact:nth-child(even) { border-left: 1px solid var(--border); }
+    .fact:nth-child(n+3) { border-top: 1px solid var(--border); }
+    .row { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+    .timeline { gap: 1px; }
   }
 </style>
 </head>
 <body>
-<button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle dark / light theme" title="Toggle theme">
-  <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-  <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-</button>
-<div class="wrap" id="app">
-  <div class="header">
-    <img src="/static/logo-mark.png" alt="{{ .SiteName }}">
-    <h1>{{ .SiteName }} Status</h1>
+<header class="topbar">
+  <div class="container topbar-inner">
+    {{ if .SiteURL }}<a class="brand" href="{{ .SiteURL }}" rel="noopener" aria-label="{{ .SiteName }} home">{{ else }}<div class="brand">{{ end }}
+      <picture><source media="(max-width: 480px)" srcset="/static/logo-mark.png"><img src="/static/logo.png" alt="{{ .SiteName }}" width="106" height="26"></picture>
+    {{ if .SiteURL }}</a>{{ else }}</div>{{ end }}
+    <span class="brand-sub">Status</span>
+    <div class="topbar-spacer"></div>
+    {{ if .SiteURL }}<a class="btn btn-ghost" href="{{ .SiteURL }}" rel="noopener">Open {{ .SiteName }}</a>{{ end }}
+    <button type="button" class="btn btn-ghost btn-icon" id="theme-toggle" aria-label="Switch theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="container page" id="app">
+  <div class="page-head">
+    <h1>Service status</h1>
+    <p>Last check <span data-ago="{{ unix .LastChecked }}">{{ ago .LastChecked }}</span>.</p>
   </div>
 
-  <div class="status-card {{ if .Maint }}status-maint{{ else if .IsUp }}status-up{{ else }}status-down{{ end }}">
-    <span class="status-dot"></span>
-    <span class="status-text">{{ if .Maint }}Scheduled maintenance{{ else if .IsUp }}All systems operational{{ else }}Service disruption{{ end }}</span>
-    {{ if .Maint }}<div class="status-meta">{{ .Maint.Title }} &middot; until {{ fmtTime .Maint.EndsAt }}</div>{{ end }}
-    <div class="status-meta">
-      Last checked <span data-ago="{{ unix .LastChecked }}">{{ ago .LastChecked }}</span>
+  <section class="panel glow {{ if .Maint }}status-maint{{ else if .IsUp }}status-up{{ else }}status-down{{ end }}" aria-live="polite">
+    <div class="now">
+      <div class="now-main">
+        <div class="now-icon" aria-hidden="true">
+          {{ if .Maint }}<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+          {{ else if .IsUp }}<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          {{ else }}<svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>{{ end }}
+        </div>
+        <div class="now-text">
+          <h2>{{ if .Maint }}Scheduled maintenance{{ else if .IsUp }}All systems operational{{ else }}Service disruption{{ end }}</h2>
+          {{ if .Maint }}<p>{{ .Maint.Title }} · until <span class="mono">{{ fmtTime .Maint.EndsAt }}</span></p>
+          {{ else if .IsUp }}<p>{{ .SiteName }} responds normally.</p>
+          {{ else }}<p>{{ .SiteName }} is not responding.</p>{{ end }}
+        </div>
+      </div>
     </div>
-    <div class="status-facts">
-      <div>Response<b>{{ .ResponseMs }} ms</b></div>
-      <div>HTTP code<b>{{ if .HTTPCode }}{{ .HTTPCode }}{{ else }}—{{ end }}</b></div>
-      {{ if and .IsUp (not .Maint) }}<div>Up for<b>{{ since .UpSince }}</b></div>{{ end }}
-    </div>
-  </div>
+    <dl class="facts">
+      <div class="fact"><dt>Response</dt><dd>{{ .ResponseMs }}<small>ms</small></dd></div>
+      <div class="fact"><dt>HTTP code</dt><dd class="mono">{{ if .HTTPCode }}{{ .HTTPCode }}{{ else }}—{{ end }}</dd></div>
+      {{ if and .IsUp (not .Maint) }}<div class="fact"><dt>Up for</dt><dd>{{ since .UpSince }}</dd></div>{{ end }}
+    </dl>
+  </section>
 
   {{ if .Upcoming }}
-  <div class="maint-list">
-    <h2>Maintenance</h2>
-    {{ range .Upcoming }}
-    <div class="maint">
-      <span>{{ .Title }}<small>{{ fmtTime .StartsAt }} &ndash; {{ fmtTime .EndsAt }}</small></span>
-      <span class="tag">{{ if .Active }}In progress{{ else }}Scheduled{{ end }}</span>
-    </div>
-    {{ end }}
-  </div>
+  <section class="panel">
+    <div class="panel-head"><h2>Maintenance</h2></div>
+    <ul class="rows rows-wrap">
+      {{ range .Upcoming }}
+      <li class="row">
+        <span class="row-main">{{ .Title }}<small class="mono">{{ fmtTime .StartsAt }} – {{ fmtTime .EndsAt }}</small></span>
+        <span class="row-side"><span class="badge badge-accent">{{ if .Active }}In progress{{ else }}Scheduled{{ end }}</span></span>
+      </li>
+      {{ end }}
+    </ul>
+  </section>
   {{ end }}
 
-  <div class="uptime-row">
-    {{ range .UptimeStats }}
-    <div class="uptime-box">
-      <div class="pct">{{ printf "%.2f" .Pct }}%</div>
-      <div class="label">uptime · {{ .Period }}</div>
-    </div>
-    {{ end }}
-  </div>
+  <section class="panel">
+    <div class="panel-head"><h2>Uptime and response</h2></div>
+    <dl class="facts rows-wrap">
+      {{ range .UptimeStats }}
+      <div class="fact"><dt>Uptime, {{ .Period }}</dt><dd>{{ printf "%.2f" .Pct }}<small>%</small></dd></div>
+      {{ end }}
+      <div class="fact"><dt>Average, 24h</dt><dd>{{ .Resp.AvgMs }}<small>ms</small></dd></div>
+      <div class="fact"><dt>p95, 24h</dt><dd>{{ .Resp.P95Ms }}<small>ms</small></dd></div>
+    </dl>
+  </section>
 
-  <div class="resp-row">
-    <div class="uptime-box">
-      <div class="pct">{{ .Resp.AvgMs }} ms</div>
-      <div class="label">avg response · 24h</div>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Response time, last 24 hours</h2>
+      {{ if .Spark.Line }}<span class="muted" style="font-size: var(--text-xs)">Peak <span class="mono">{{ .Spark.MaxMs }} ms</span></span>{{ end }}
     </div>
-    <div class="uptime-box">
-      <div class="pct">{{ .Resp.P95Ms }} ms</div>
-      <div class="label">p95 response · 24h</div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Response time, last 24 hours</h2>
-    {{ if .Spark.Line }}
-    <svg class="spark" viewBox="0 0 {{ .Spark.Width }} {{ .Spark.High }}" preserveAspectRatio="none" role="img" aria-label="Response time over the last 24 hours">
-      <polygon class="area" points="{{ .Spark.Area }}"/>
-      <polyline class="line" points="{{ .Spark.Line }}"/>
-      {{ range .Spark.Down }}<line class="down" x1="{{ printf "%.1f" . }}" x2="{{ printf "%.1f" . }}" y1="0" y2="{{ $.Spark.High }}"/>{{ end }}
-    </svg>
-    <div class="spark-note"><span>24h ago</span><span>peak {{ .Spark.MaxMs }} ms</span><span>now</span></div>
-    {{ else }}
-    <div class="empty">Not enough data yet.</div>
-    {{ end }}
-  </div>
-
-  <div class="card">
-    <h2>90-day history</h2>
-    <div class="timeline">
-      {{ range .DailyStatus }}
-      <div class="day {{ .State }}" title="{{ .Date }}{{ if eq .State "maint" }} · maintenance{{ else if .State }} · {{ printf "%.2f" .Pct }}% uptime{{ if .Maint }} (maintenance excluded){{ end }}{{ else }} · no data{{ end }}"></div>
+    <div class="panel-body">
+      {{ if .Spark.Line }}
+      <svg class="spark" viewBox="0 0 {{ .Spark.Width }} {{ .Spark.High }}" preserveAspectRatio="none" role="img" aria-label="Response time over the last 24 hours, peak {{ .Spark.MaxMs }} ms">
+        <polygon class="area" points="{{ .Spark.Area }}"/>
+        <polyline class="line" points="{{ .Spark.Line }}"/>
+        {{ range .Spark.Down }}<line class="down" x1="{{ printf "%.1f" . }}" x2="{{ printf "%.1f" . }}" y1="0" y2="{{ $.Spark.High }}"/>{{ end }}
+      </svg>
+      <div class="axis"><span>24 hours ago</span><span>Now</span></div>
+      {{ else }}
+      <p class="muted" style="font-size: var(--text-sm)">Not enough data yet.</p>
       {{ end }}
     </div>
-    <div class="timeline-labels">
-      <span>90 days ago</span>
-      <span>today</span>
-    </div>
-    <div class="legend">
-      <span><i style="background:var(--green)"></i>100%</span>
-      <span><i style="background:var(--yellow)"></i>partial (&ge;95%)</span>
-      <span><i style="background:var(--red)"></i>outage</span>
-      <span><i style="background:var(--blue)"></i>maintenance</span>
-      <span><i style="background:var(--gray)"></i>no data</span>
-    </div>
-  </div>
+  </section>
 
-  <div class="incidents">
-    <h2>Incidents</h2>
-    {{ if .Incidents }}
-    <div class="incident-list">
-      {{ range .Incidents }}
-      <div class="incident">
-        <span class="when">⬇ {{ fmtTime .StartedAt }}
-          <small>{{ if .ResolvedAt }}Resolved {{ fmtTime .ResolvedAt }}{{ else }}Ongoing{{ end }}</small>
-        </span>
-        <span class="right">
-          <span class="dur {{ if not .ResolvedAt }}ongoing{{ end }}">{{ fmtDuration .DurationS }}</span>
-          {{ if .HTTPCode }}<span class="code">HTTP {{ .HTTPCode }}</span>{{ end }}
-        </span>
+  <section class="panel">
+    <div class="panel-head"><h2>Last 90 days</h2></div>
+    <div class="panel-body">
+      <div class="timeline">
+        {{ range .DailyStatus }}
+        <div class="day {{ .State }}" title="{{ .Date }}{{ if eq .State "maint" }} · maintenance{{ else if .State }} · {{ printf "%.2f" .Pct }}% uptime{{ if .Maint }} (maintenance excluded){{ end }}{{ else }} · no data{{ end }}"></div>
+        {{ end }}
       </div>
-      {{ end }}
+      <div class="axis"><span>90 days ago</span><span>Today</span></div>
+      <div class="legend">
+        <span><i style="background:var(--success)"></i>No downtime</span>
+        <span><i style="background:var(--warning)"></i>Partial, 95% or more</span>
+        <span><i style="background:var(--danger)"></i>Outage</span>
+        <span><i style="background:var(--accent)"></i>Maintenance</span>
+        <span><i style="background:var(--surface-3)"></i>No data</span>
+      </div>
     </div>
-    {{ else }}
-    <div class="empty">No incidents recorded.</div>
-    {{ end }}
-  </div>
+  </section>
 
-  <footer>
-    {{ if .SiteURL }}<a href="{{ .SiteURL }}" rel="noopener">{{ .SiteName }}</a> &middot; {{ end }}meetify-monitor &middot; updates automatically
-  </footer>
-</div>
+  <section class="panel">
+    <div class="panel-head"><h2>Incidents</h2></div>
+    {{ if .Incidents }}
+    <ul class="rows rows-wrap">
+      {{ range .Incidents }}
+      <li class="row">
+        <span class="row-main">
+          <span class="mono">{{ fmtTime .StartedAt }}</span>
+          <small>{{ if .ResolvedAt }}Resolved <span class="mono">{{ fmtTime .ResolvedAt }}</span>{{ else }}Not resolved yet{{ end }}{{ if .HTTPCode }} · HTTP <span class="mono">{{ .HTTPCode }}</span>{{ end }}</small>
+        </span>
+        <span class="row-side">
+          <span class="mono">{{ fmtDuration .DurationS }}</span>
+          {{ if .ResolvedAt }}<span class="badge badge-success">Resolved</span>{{ else }}<span class="badge badge-danger">Ongoing</span>{{ end }}
+        </span>
+      </li>
+      {{ end }}
+    </ul>
+    {{ else }}
+    <p class="empty-line">No incidents recorded.</p>
+    {{ end }}
+  </section>
+</main>
+
+<footer>
+  <div class="container foot">
+    <span>{{ if .SiteURL }}<a href="{{ .SiteURL }}" rel="noopener">{{ .SiteName }}</a> · {{ end }}Updates every 30 seconds</span>
+    <span>meetify-monitor</span>
+  </div>
+</footer>
 
 <script>
 (function () {
-  // Relative "last checked" label, ticking between refreshes.
+  // Relative "last check" label, ticking between refreshes.
   function tick() {
     document.querySelectorAll('[data-ago]').forEach(function (el) {
       var s = Math.max(0, Math.floor(Date.now() / 1000) - Number(el.dataset.ago));
@@ -354,16 +349,14 @@
       })
       .catch(function () {});
   }
-  // Theme: explicit choice is saved; without one we follow the OS setting.
+  // Theme: an explicit choice is saved; without one the head script followed the OS.
   var root = document.documentElement;
-  var mq = window.matchMedia('(prefers-color-scheme: light)');
-  function current() { return root.dataset.theme || (mq.matches ? 'light' : 'dark'); }
   function syncMeta() {
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.content = current() === 'light' ? '#f1f5fb' : '#020c1a';
+    if (m) m.content = root.dataset.theme === 'light' ? '#f3f6fb' : '#06080d';
   }
   document.getElementById('theme-toggle').addEventListener('click', function () {
-    var next = current() === 'light' ? 'dark' : 'light';
+    var next = root.dataset.theme === 'light' ? 'dark' : 'light';
     root.dataset.theme = next;
     try { localStorage.setItem('theme', next); } catch (e) {}
     syncMeta();
