@@ -41,7 +41,7 @@ func main() {
 
 	notifier := newNotifier(cfg)
 	if notifier.enabled() {
-		log.Printf("telegram alerts on")
+		log.Printf("alerts on: %s", notifier.names())
 		notifier.Send(startMessage(cfg))
 	}
 	go runPoller(db, cfg, notifier)

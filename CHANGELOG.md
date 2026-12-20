@@ -8,6 +8,9 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Added
+- E-mail alerts on down/up (and on start), next to Telegram: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `ALERT_EMAIL_TO`. STARTTLS is used when offered and required before a password is sent; each channel retries on its own.
+
 ### Changed
 - Default `POLL_INTERVAL` is 60s (was 30s).
 - Status page restyled on Meetify's design system: its tokens (`static/tokens.css`, copied from Meetify), self-hosted Geist and JetBrains Mono, in-app top bar, panels, status badges; dark and light themes as in Meetify.

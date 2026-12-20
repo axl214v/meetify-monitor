@@ -35,7 +35,7 @@ The live instance tracking meetify.cc is at **[health.meetify.cc](https://health
 - Status page styled to match Meetify's design system
 - `GET /api/status` JSON endpoint for external integrations
 - Scheduled maintenance windows — planned downtime is shown as maintenance, not as an outage
-- Optional Telegram alert when the target goes down and when it is back up
+- Optional Telegram and e-mail alerts when the target goes down and when it is back up
 - Single static binary, small Docker image, no external dependencies
 
 ## Self-Hosting
@@ -68,6 +68,11 @@ Open **http://localhost:8080**.
 | `ADMIN_TOKEN` | _(empty)_ | Token for the maintenance admin API/page; only used by builds with `-tags admin` |
 | `TELEGRAM_BOT_TOKEN` | _(empty)_ | Bot token for down/up alerts; alerts are off when this or the chat id is empty |
 | `TELEGRAM_CHAT_ID` | _(empty)_ | Chat, group or channel (`-100…`) that gets the alerts; the bot must be a member (admin for a channel) |
+| `SMTP_HOST` | _(empty)_ | Mail server for down/up alerts; mail is off when this or `ALERT_EMAIL_TO` is empty |
+| `SMTP_PORT` | `25` | `25`/`587`: STARTTLS when offered (required with `SMTP_USER`); `465`: implicit TLS |
+| `SMTP_USER` / `SMTP_PASSWORD` | _(empty)_ | Optional login; not needed to deliver to a mailbox of the mail server itself |
+| `MAIL_FROM` | `monitor@localhost` | Sender address of alert mails |
+| `ALERT_EMAIL_TO` | _(empty)_ | Comma-separated recipients |
 | `TRUSTED_PROXIES` | _(empty)_ | Admin build only: extra proxy CIDRs (comma-separated) whose `CF-Connecting-IP` is trusted; Cloudflare ranges are built in |
 
 ## Technology Stack
@@ -114,6 +119,7 @@ to put it on a subdomain like `health.meetify.cc`.
 
 - [ ] Multi-target monitoring (more than one URL per instance)
 - [x] Telegram alert on status change
+- [x] E-mail alert on status change
 - [ ] Webhook/email alert on status change
 - [ ] Response-time graph on the status page
 

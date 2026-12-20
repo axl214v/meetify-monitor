@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bufio"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -59,8 +62,8 @@ func TestNotifierSendsToTelegram(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	n := &Notifier{token: "123:abc", chatID: "-10042", apiBase: srv.URL, client: srv.Client(), queue: make(chan string, 4)}
-	go n.run()
+	n := &Notifier{}
+	n.add(&telegram{token: "123:abc", chatID: "-10042", apiBase: srv.URL, client: srv.Client()})
 	n.Send("hello")
 
 	deadline := time.Now().Add(3 * time.Second)
@@ -89,14 +92,14 @@ func TestNotifierSendsToTelegram(t *testing.T) {
 func TestNotifierDisabledWithoutConfig(t *testing.T) {
 	n := newNotifier(Config{})
 	if n.enabled() {
-		t.Fatal("notifier must be off without token and chat id")
+		t.Fatal("notifier must be off without Telegram or mail settings")
 	}
 	n.Send("nothing happens") // must not block or panic
 }
 
 func TestPostErrorHidesToken(t *testing.T) {
-	n := &Notifier{token: "999:secret", chatID: "1", apiBase: "http://127.0.0.1:1", client: &http.Client{Timeout: time.Second}}
-	err := n.post("x")
+	tg := &telegram{token: "999:secret", chatID: "1", apiBase: "http://127.0.0.1:1", client: &http.Client{Timeout: time.Second}}
+	err := tg.send("x")
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -119,5 +122,116 @@ func TestDownMessage(t *testing.T) {
 	}
 	if got := upMessage(cfg, 97*time.Hour+5*time.Minute); got != "UP again: meetify.cc\nWas down for 4d 1h" {
 		t.Fatalf("up message = %q", got)
+	}
+}
+
+func TestNotifierOutlets(t *testing.T) {
+	n := newNotifier(Config{SMTPHost: "mail.example.com", SMTPPort: "25", MailFrom: "m@example.com", AlertEmailTo: []string{"a@example.com"}})
+	if !n.enabled() || n.names() != "mail" {
+		t.Fatalf("outlets = %q", n.names())
+	}
+	if newNotifier(Config{SMTPHost: "mail.example.com"}).enabled() {
+		t.Fatal("mail needs a recipient")
+	}
+}
+
+func TestSplitList(t *testing.T) {
+	got := splitList(" a@x.cc, ,b@x.cc ")
+	if len(got) != 2 || got[0] != "a@x.cc" || got[1] != "b@x.cc" {
+		t.Fatalf("splitList = %q", got)
+	}
+}
+
+func TestMailMessage(t *testing.T) {
+	m := &mailer{from: "monitor@meetify.cc", to: []string{"admin@meetify.cc"}}
+	msg := string(m.message("DOWN: meetify.cc\nHTTP 522", time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)))
+	for _, want := range []string{
+		"From: meetify-monitor <monitor@meetify.cc>\r\n",
+		"To: admin@meetify.cc\r\n",
+		"Subject: [monitor] DOWN: meetify.cc\r\n",
+		"@meetify.cc>\r\n",
+		"\r\n\r\nDOWN: meetify.cc\r\nHTTP 522\r\n",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("%q missing in:\n%s", want, msg)
+		}
+	}
+}
+
+// fakeSMTP is a minimal plain SMTP server (no STARTTLS, no auth) that records one message.
+func fakeSMTP(t *testing.T) (addr string, got chan string) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	got = make(chan string, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		r := bufio.NewReader(c)
+		say := func(s string) { fmt.Fprintf(c, "%s\r\n", s) }
+		say("220 fake")
+		var rcpt, data strings.Builder
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			cmd := strings.ToUpper(strings.TrimSpace(line))
+			switch {
+			case strings.HasPrefix(cmd, "EHLO"), strings.HasPrefix(cmd, "HELO"):
+				say("250 fake")
+			case strings.HasPrefix(cmd, "RCPT TO:"):
+				rcpt.WriteString(strings.TrimSpace(line[8:]) + ";")
+				say("250 ok")
+			case cmd == "DATA":
+				say("354 go")
+				for {
+					l, err := r.ReadString('\n')
+					if err != nil || l == ".\r\n" {
+						break
+					}
+					data.WriteString(l)
+				}
+				say("250 queued")
+			case cmd == "QUIT":
+				say("221 bye")
+				got <- rcpt.String() + "\n" + data.String()
+				return
+			default:
+				say("250 ok")
+			}
+		}
+	}()
+	return ln.Addr().String(), got
+}
+
+func TestMailerSends(t *testing.T) {
+	addr, got := fakeSMTP(t)
+	host, port, _ := net.SplitHostPort(addr)
+	m := &mailer{host: host, port: port, from: "monitor@meetify.cc", to: []string{"admin@meetify.cc"}}
+	if err := m.send("UP again: meetify.cc\nWas down for 3m"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case s := <-got:
+		if !strings.Contains(s, "<admin@meetify.cc>;") || !strings.Contains(s, "Was down for 3m") {
+			t.Fatalf("server got:\n%s", s)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no message")
+	}
+}
+
+func TestMailerRefusesPasswordWithoutTLS(t *testing.T) {
+	addr, _ := fakeSMTP(t)
+	host, port, _ := net.SplitHostPort(addr)
+	m := &mailer{host: host, port: port, user: "u", pass: "p", from: "a@x.cc", to: []string{"b@x.cc"}}
+	if err := m.send("x"); err == nil || !strings.Contains(err.Error(), "STARTTLS") {
+		t.Fatalf("err = %v", err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,12 @@ type Config struct {
 	CertDir        string // autocert cache; must live on a persistent volume
 	TelegramToken  string // bot token for down/up alerts; empty = no alerts
 	TelegramChatID string // chat, group or channel id that gets the alerts
+	SMTPHost       string // mail server for down/up alerts; empty = no mail
+	SMTPPort       string // 25 or 587 (STARTTLS when offered), 465 (implicit TLS)
+	SMTPUser       string // optional; not needed for local mailboxes of the mail server
+	SMTPPassword   string
+	MailFrom       string
+	AlertEmailTo   []string // recipients, from a comma-separated ALERT_EMAIL_TO
 }
 
 func loadConfig() Config {
@@ -41,7 +48,23 @@ func loadConfig() Config {
 		CertDir:        env("CERT_DIR", filepath.Join(filepath.Dir(dbPath), "certs")),
 		TelegramToken:  env("TELEGRAM_BOT_TOKEN", ""),
 		TelegramChatID: env("TELEGRAM_CHAT_ID", ""),
+		SMTPHost:       env("SMTP_HOST", ""),
+		SMTPPort:       env("SMTP_PORT", "25"),
+		SMTPUser:       env("SMTP_USER", ""),
+		SMTPPassword:   env("SMTP_PASSWORD", ""),
+		MailFrom:       env("MAIL_FROM", "monitor@localhost"),
+		AlertEmailTo:   splitList(env("ALERT_EMAIL_TO", "")),
 	}
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func env(key, fallback string) string {
